@@ -14,12 +14,9 @@ class Airport {
   factory Airport.fromJson(Map<String, dynamic> json, String code) {
     return Airport(
       code: code,
-      name:
-          json['airport_name']?.toString() ??
-          json['name']?.toString() ??
-          'Unknown',
-      city: json['city']?.toString() ?? json['airport_city']?.toString() ?? '',
-      country: json['country']?.toString(),
+      name: json['airport_name'] ?? 'Unknown Airport',
+      city: json['airport_city'] ?? '',
+      country: json['airport_country'],
     );
   }
 

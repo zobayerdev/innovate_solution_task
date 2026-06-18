@@ -6,7 +6,7 @@ import 'controllers/flight_controller.dart';
 import 'utils/constants.dart';
 
 void main() {
-  // Controller এখানে আগে থেকে পুট করা হচ্ছে
+  // * Init GETX
   Get.put(FlightController(), permanent: true);
 
   runApp(const MyApp());

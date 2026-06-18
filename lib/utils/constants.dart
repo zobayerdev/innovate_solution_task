@@ -14,19 +14,19 @@ class AppColors {
 }
 
 class AppTextStyle {
-  static TextStyle heading = GoogleFonts.roboto(
+  static TextStyle heading = GoogleFonts.googleSans(
     fontSize: 20,
     fontWeight: FontWeight.w600,
     color: AppColors.textLight,
   );
 
-  static TextStyle subheading = GoogleFonts.roboto(
+  static TextStyle subheading = GoogleFonts.googleSans(
     fontSize: 16,
     fontWeight: FontWeight.w500,
     color: AppColors.textLight,
   );
 
-  static TextStyle body = GoogleFonts.roboto(
+  static TextStyle body = GoogleFonts.googleSans(
     fontSize: 14,
     color: AppColors.textGrey,
   );

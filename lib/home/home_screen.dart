@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../controllers/flight_controller.dart';
 import '../../utils/constants.dart';
-import '../flight_results/flight_results_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   final FlightController controller = Get.find();
@@ -85,15 +84,13 @@ class HomeScreen extends StatelessWidget {
             const SizedBox(height: 30),
 
             // Search Button
+            // Search Button
             SizedBox(
               width: double.infinity,
               height: 60,
               child: ElevatedButton(
                 onPressed: () async {
                   await controller.searchFlights();
-                  if (controller.flightResults.isNotEmpty) {
-                    Get.to(() => const FlightResultsScreen());
-                  }
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,

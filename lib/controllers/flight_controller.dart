@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flight_system/flight_results/flight_results_screen.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
@@ -6,7 +6,6 @@ import '../core/models/airport_model.dart';
 import '../core/models/flight_model.dart';
 
 class FlightController extends GetxController {
-  // Observable variables
   var airports = <Airport>[].obs;
   var isLoadingAirports = false.obs;
 
@@ -28,53 +27,57 @@ class FlightController extends GetxController {
         ),
       );
 
-      print("Response Status: ${response.statusCode}");
-
       if (response.statusCode == 200) {
-        final Map<String, dynamic> fullData = json.decode(response.body);
+        final Map<String, dynamic> data = json.decode(response.body);
 
-        // এখানে 'data' কী থেকে এয়ারপোর্ট নিতে হবে
-        final Map<String, dynamic> airportMap = fullData['data'] ?? {};
-
-        print("Total Airports in JSON: ${airportMap.length}");
+        final Map<String, dynamic> airportData =
+            data['data'] ?? {};
 
         List<Airport> airportList = [];
 
-        airportMap.forEach((code, airportData) {
-          try {
-            airportList.add(Airport.fromJson(airportData, code));
-          } catch (e) {
-            print("Error parsing $code: $e");
-          }
+        airportData.forEach((code, airportInfo) {
+          airportList.add(Airport.fromJson(airportInfo, code));
         });
 
+        // Optional: Sort by city or name
+        airportList.sort((a, b) => a.city.compareTo(b.city));
+
         airports.value = airportList;
-        print("✅ Successfully loaded ${airportList.length} airports");
 
         Get.snackbar(
           "Success",
           "${airportList.length} airports loaded",
-          backgroundColor: Colors.green,
-          colorText: Colors.white,
+          duration: const Duration(seconds: 2),
+        );
+      } else {
+        Get.snackbar(
+          "Error",
+          "Failed to load airports: ${response.statusCode}",
         );
       }
     } catch (e) {
-      print("Exception: $e");
-      Get.snackbar("Error", "Failed to load airports: $e");
+      print("Airport Load Error: $e");
+      Get.snackbar("Error", "Failed to load airports. Check internet.");
     } finally {
       isLoadingAirports.value = false;
     }
   }
 
-  // Flight Search
   Future<void> searchFlights() async {
     if (selectedDeparture.value == null || selectedArrival.value == null) {
-      Get.snackbar("Warning", "Please select departure and arrival airports");
+      Get.snackbar(
+        "Warning",
+        "Please select both departure and arrival airports",
+      );
       return;
     }
 
+    final String from = selectedDeparture.value!.code;
+    final String to = selectedArrival.value!.code;
+
     isSearching.value = true;
     searchError.value = '';
+    flightResults.clear();
 
     try {
       final response = await http.get(
@@ -90,27 +93,44 @@ class FlightController extends GetxController {
 
         // Best Flights
         if (data['best_flights'] != null) {
-          results.addAll(
-            (data['best_flights'] as List)
-                .map((e) => FlightItinerary.fromJson(e))
-                .toList(),
-          );
+          for (var item in data['best_flights']) {
+            try {
+              results.add(FlightItinerary.fromJson(item));
+            } catch (e) {
+              print("Best flight parse error: $e");
+            }
+          }
         }
 
-        // Other Flights
+        // * Other Flights
         if (data['other_flights'] != null) {
-          results.addAll(
-            (data['other_flights'] as List)
-                .map((e) => FlightItinerary.fromJson(e))
-                .toList(),
-          );
+          for (var item in data['other_flights']) {
+            try {
+              results.add(FlightItinerary.fromJson(item));
+            } catch (e) {
+              print("Other flight parse error: $e");
+            }
+          }
         }
 
-        flightResults.value = results;
+        if (from != "DAC" || to != "DXB") {
+          Get.snackbar(
+            "Info",
+            "No flights found for $from → $to\n(Only DAC-DXB demo available)",
+          );
+          flightResults.value = [];
+        } else {
+          flightResults.value = results;
+        }
+
+        if (flightResults.isNotEmpty) {
+          Get.to(() => const FlightResultsScreen());
+        }
       }
     } catch (e) {
-      searchError.value = "Failed to fetch flights";
-      Get.snackbar("Error", "Something went wrong");
+      print("Search Error: $e");
+      searchError.value = "Something went wrong";
+      Get.snackbar("Error", "Failed to fetch flight data");
     } finally {
       isSearching.value = false;
     }

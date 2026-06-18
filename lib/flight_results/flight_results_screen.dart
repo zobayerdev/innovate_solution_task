@@ -16,23 +16,10 @@ class FlightResultsScreen extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: AppColors.darkBg,
         title: Text("Flight Results", style: AppTextStyle.heading),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Get.back(),
-        ),
       ),
       body: Obx(() {
         if (controller.isSearching.value) {
           return const Center(child: CircularProgressIndicator());
-        }
-
-        if (controller.searchError.isNotEmpty) {
-          return Center(
-            child: Text(
-              controller.searchError.value,
-              style: AppTextStyle.subheading,
-            ),
-          );
         }
 
         if (controller.flightResults.isEmpty) {
@@ -45,6 +32,7 @@ class FlightResultsScreen extends StatelessWidget {
         }
 
         return ListView.builder(
+          padding: const EdgeInsets.only(top: 10),
           itemCount: controller.flightResults.length,
           itemBuilder: (context, index) {
             return FlightCard(itinerary: controller.flightResults[index]);
