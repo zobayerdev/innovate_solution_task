@@ -1,14 +1,21 @@
 // ignore_for_file: unnecessary_underscores, deprecated_member_use
 
 import 'package:flutter/material.dart';
-import '../core/models/flight_model.dart';
-import '../utils/constants.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../core/models/flight_model.dart';
 
-class FlightCard extends StatelessWidget {
+class FlightCard extends StatefulWidget {
   final FlightItinerary itinerary;
+  final VoidCallback? onSelect;
 
-  const FlightCard({super.key, required this.itinerary});
+  const FlightCard({super.key, required this.itinerary, this.onSelect});
+
+  @override
+  State<FlightCard> createState() => _FlightCardState();
+}
+
+class _FlightCardState extends State<FlightCard> {
+  bool _expanded = true;
 
   String _formatDuration(String minutesStr) {
     int minutes = int.tryParse(minutesStr) ?? 0;
@@ -17,205 +24,342 @@ class FlightCard extends StatelessWidget {
     return hours > 0 ? "${hours}h ${mins}m" : "${mins}m";
   }
 
+  /// Converts an ISO-style "...THH:MM..." or "HH:MM" 24h string into
+  /// 12-hour format with AM/PM, e.g. "19:30" -> "7:30 PM".
+  String _formatTime12h(String isoDateTime) {
+    final hhmm = isoDateTime.length >= 16
+        ? isoDateTime.substring(11, 16)
+        : isoDateTime;
+    final parts = hhmm.split(':');
+    if (parts.length != 2) return hhmm;
+    int hour = int.tryParse(parts[0]) ?? 0;
+    final minute = parts[1];
+    final period = hour >= 12 ? 'PM' : 'AM';
+    hour = hour % 12;
+    if (hour == 0) hour = 12;
+    return "$hour:$minute $period";
+  }
+
   @override
   Widget build(BuildContext context) {
+    final itinerary = widget.itinerary;
     final firstSegment = itinerary.segments.first;
     final lastSegment = itinerary.segments.last;
-    final isNonStop = itinerary.stops == 0;
 
-    return Card(
-      color: AppColors.cardBg,
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      elevation: 4,
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Top Row: Airline Logo + Name + Price
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Airline Info
-                Row(
-                  children: [
-                    if (firstSegment.airlineLogo != null)
-                      Image.network(
-                        firstSegment.airlineLogo!,
-                        height: 28,
-                        width: 28,
-                        errorBuilder: (_, __, ___) => const Icon(
-                          Icons.airplanemode_active,
-                          color: Colors.white,
-                          size: 28,
-                        ),
-                      ),
-                    const SizedBox(width: 10),
-                    Column(
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1E1E1E),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // ── Header row ───────────────────────────────────────────
+          InkWell(
+            onTap: () => setState(() => _expanded = !_expanded),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  _AirlineLogo(url: firstSegment.airlineLogo),
+                  const SizedBox(width: 10),
+                  Text(
+                    "Departure · ${itinerary.departureLabel}",
+                    style: GoogleFonts.googleSans(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  if (itinerary.carbonEmissionKg != null)
+                    _EmissionInfo(
+                      kg: itinerary.carbonEmissionKg!,
+                      diffPercent: itinerary.emissionDiffPercent,
+                    ),
+
+                  // const SizedBox(width: 5),
+                  // OutlinedButton(
+                  //   onPressed: widget.onSelect,
+                  //   style: OutlinedButton.styleFrom(
+                  //     foregroundColor: const Color(0xFF8AB4F8),
+                  //     side: const BorderSide(color: Color(0xFF5F6368)),
+                  //     shape: RoundedRectangleBorder(
+                  //       borderRadius: BorderRadius.circular(20),
+                  //     ),
+                  //     padding: const EdgeInsets.symmetric(
+                  //       horizontal: 14,
+                  //       vertical: 6,
+                  //     ),
+                  //   ),
+                  //   child: Text(
+                  //     "Select flight",
+                  //     style: GoogleFonts.googleSans(
+                  //       fontWeight: FontWeight.w600,
+                  //       fontSize: 9,
+                  //       color: AppColors.primary,
+                  //     ),
+                  //   ),
+                  // ),
+                  const SizedBox(width: 10),
+                  Text(
+                    "\$${itinerary.price}",
+                    style: GoogleFonts.googleSans(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  Icon(
+                    _expanded
+                        ? Icons.keyboard_arrow_up
+                        : Icons.keyboard_arrow_down,
+                    color: Colors.white70,
+                    size: 20,
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // *  ── Expanded detail row ──
+          if (_expanded) ...[
+            const Divider(height: 1, color: Color(0xFF333333)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _AirlineLogo(url: firstSegment.airlineLogo, size: 30),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 3,
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          firstSegment.airline,
-                          style: AppTextStyle.subheading.copyWith(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 16,
+                        _StopRow(
+                          time: _formatTime12h(firstSegment.departureTime),
+                          airport:
+                              "${firstSegment.departureAirportName} (${firstSegment.departureAirportCode})",
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            left: 4,
+                            top: 0,
+                            bottom: 2,
+                          ),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 12,
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.start,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: List.generate(
+                                    8,
+                                    (_) => const Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        vertical: 1,
+                                      ),
+                                      child: SizedBox(
+                                        height: 2,
+                                        width: 2,
+                                        child: DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            color: Colors.white38,
+                                            shape: BoxShape.circle,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+
+                              Text(
+                                "Travel time: ${_formatDuration(itinerary.totalDuration)}",
+                                style: GoogleFonts.googleSans(
+                                  color: Colors.white60,
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
+                        _StopRow(
+                          time: _formatTime12h(lastSegment.arrivalTime),
+                          airport:
+                              "${lastSegment.arrivalAirportName} (${lastSegment.arrivalAirportCode})",
+                        ),
+                        const SizedBox(height: 10),
                         Text(
-                          firstSegment.flightNumber,
-                          style: AppTextStyle.body.copyWith(fontSize: 13),
+                          "${firstSegment.airline} · ${itinerary.travelClass ?? 'Economy'} · "
+                          "${firstSegment.airplane ?? ''} · ${firstSegment.flightNumber}",
+                          style: GoogleFonts.googleSans(
+                            color: Colors.white38,
+                            fontSize: 9,
+                          ),
                         ),
                       ],
                     ),
-                  ],
-                ),
-
-                // Price
-                Text(
-                  "\$${itinerary.price}",
-                  style: GoogleFonts.roboto(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
                   ),
-                ),
-              ],
-            ),
 
-            const SizedBox(height: 20),
-
-            // Time & Route
-            Row(
-              children: [
-                // Departure
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        firstSegment.departureTime.substring(11, 16), // HH:MM
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                      Text(
-                        firstSegment.departureAirportCode,
-                        style: AppTextStyle.body,
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Arrow + Duration
-                Column(
-                  children: [
-                    const Icon(
-                      Icons.arrow_forward_rounded,
-                      color: AppColors.primary,
-                      size: 28,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      _formatDuration(itinerary.totalDuration),
-                      style: AppTextStyle.body.copyWith(
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-
-                // Arrival
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        lastSegment.arrivalTime.substring(11, 16), // HH:MM
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                      Text(
-                        lastSegment.arrivalAirportCode,
-                        style: AppTextStyle.body,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 16),
-
-            // Stops Info
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isNonStop
-                        ? Colors.green.withOpacity(0.25)
-                        : Colors.orange.withOpacity(0.25),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    isNonStop
-                        ? "Non-stop"
-                        : "${itinerary.stops} stop${itinerary.stops > 1 ? 's' : ''}",
-                    style: TextStyle(
-                      color: isNonStop ? Colors.green : Colors.orange,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-
-                if (!isNonStop && itinerary.layovers.isNotEmpty)
+                  // Amenities list
                   Expanded(
-                    child: Text(
-                      "Layover: ${itinerary.layovers.first['name'] ?? ''}",
-                      style: AppTextStyle.body.copyWith(fontSize: 13),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-              ],
-            ),
-
-            // Multiple Segments Info
-            if (itinerary.segments.length > 1) ...[
-              const Divider(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(
-                    Icons.info_outline,
-                    color: AppColors.primary,
-                    size: 18,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    "${itinerary.segments.length} segments • Tap for details",
-                    style: TextStyle(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w500,
+                    flex: 2,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ...itinerary.amenities.map(
+                          (a) => Padding(
+                            padding: const EdgeInsets.only(bottom: 5),
+                            child: Text(
+                              a,
+                              style: GoogleFonts.googleSans(
+                                color: Colors.white60,
+                                fontSize: 10,
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (itinerary.carbonEmissionKg != null)
+                          Text(
+                            "Carbon emissions estimate: ${itinerary.carbonEmissionKg} kg",
+                            style: GoogleFonts.googleSans(
+                              color: Colors.white60,
+                              fontSize: 10,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 ],
               ),
-            ],
+            ),
           ],
-        ),
+        ],
       ),
+    );
+  }
+}
+
+class _StopRow extends StatelessWidget {
+  final String time;
+  final String airport;
+  const _StopRow({required this.time, required this.airport});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(top: 4),
+          child: Icon(Icons.circle_outlined, size: 10, color: Colors.white54),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: RichText(
+            text: TextSpan(
+              children: [
+                TextSpan(
+                  text: "$time  ·  ",
+                  style: GoogleFonts.googleSans(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                TextSpan(
+                  text: airport,
+                  style: GoogleFonts.googleSans(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AirlineLogo extends StatelessWidget {
+  final String? url;
+  final double size;
+  const _AirlineLogo({this.url, this.size = 26});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: size,
+      width: size,
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.06),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: url != null
+          ? Padding(
+              padding: const EdgeInsets.all(3),
+              child: Image.network(
+                url!,
+                errorBuilder: (_, __, ___) =>
+                    const Icon(Icons.flight, color: Colors.white, size: 14),
+              ),
+            )
+          : const Icon(Icons.flight, color: Colors.white, size: 14),
+    );
+  }
+}
+
+class _EmissionInfo extends StatelessWidget {
+  final int kg;
+  final int? diffPercent;
+  const _EmissionInfo({required this.kg, this.diffPercent});
+
+  @override
+  Widget build(BuildContext context) {
+    final isGood = (diffPercent ?? 0) <= 0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          "$kg kg CO₂",
+          style: GoogleFonts.googleSans(
+            color: Colors.white,
+            fontSize: 11,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        if (diffPercent != null)
+          Container(
+            margin: const EdgeInsets.only(top: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+            decoration: BoxDecoration(
+              color:
+                  (isGood ? const Color(0xFF6FCF97) : const Color(0xFFEB5757))
+                      .withOpacity(0.15),
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: Text(
+              "${diffPercent! > 0 ? '+' : ''}$diffPercent% emissions",
+              style: GoogleFonts.googleSans(
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: isGood
+                    ? const Color(0xFF6FCF97)
+                    : const Color(0xFFEB5757),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
